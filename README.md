@@ -5,6 +5,10 @@ This repository contains my completed CCNA Mega Lab, built while studying throug
 
 Rather than simply following tutorials, this lab challenged me to integrate multiple networking technologies into a functional infrastructure while applying industry best practices.
 
+<h2>Network Topology</h2>
+
+<img width="871" height="557" alt="1780727993292" src="https://github.com/user-attachments/assets/893ee952-8209-4333-87b0-c54961d815fe" />
+
 <h2>Technologies and Concepts Demonstrated</h2>
 
 Routing
