@@ -32,7 +32,7 @@ Security
 - <b>Extended ACLs</b>
 - <b>Port Security</b>
 - <b>Secure Device Management</b>
-- <b>SSH COnfiguration</b>
+- <b>SSH Configuration</b>
 
 High Availability
 - <b>First Hop Redundancy Protocols (FHRP)</b>
