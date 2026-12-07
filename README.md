@@ -20,7 +20,7 @@ A complete network build from scratch in Cisco Packet Tracer, based on Jeremy's 
 | 8. IPv6 | Addressing, static routing |
 | 9. Wireless | WLC, dynamic interfaces, WLAN, LWAP |
 
-# Repository Contents
+# Repository Contents (Work in Progress)
 
 - `configs/`: running configs for each device
 - `labs/`: notes and key commands for each part
