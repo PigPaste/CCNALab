@@ -11,7 +11,7 @@ A complete network build from scratch in Cisco Packet Tracer, based on Jeremy's 
 | Part | Topics |
 |------|--------|
 | 1. Initial Setup | Hostnames, enable secret, local users, console security |
-| 2. VLANs & Ethernet | PAgP/LACP, trunking, VTP, VLANs, access ports |
+| 2. VLANs & Etherchannel | PAgP/LACP, trunking, VTP, VLANs, access ports |
 | 3. IP Addressing & HSRP | IPv4, L3 EtherChannel, inter-VLAN routing, HSRP |
 | 4. Spanning Tree | Rapid PVST+, root bridge, PortFast, BPDU Guard |
 | 5. Routing | OSPF, static and default routes |
