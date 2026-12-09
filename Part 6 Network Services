@@ -1,0 +1,227 @@
+# Part 6: Network Services
+
+Adds the services that make the network usable and manageable: DHCP, DNS, NTP, SNMP, Syslog, FTP for an IOS upgrade, SSH with restricted access, NAT and PAT, and the switch to LLDP.
+
+All 13 devices changed in this part.
+
+## Services at a Glance
+
+| Service | Where | Key settings |
+|---------|-------|--------------|
+| DHCP server | R1 | Seven pools, one per subnet |
+| DHCP relay | DSW-A1, DSW-A2, DSW-B1, DSW-B2 | `ip helper-address 10.0.0.76` on the VLAN interfaces |
+| DNS | All devices except R1 | Name server 10.5.0.4 (SRV1), domain `jeremysitlab.com` |
+| NTP | All devices | R1 is the time source; everything else syncs to 10.0.0.76 |
+| SNMP | All devices | Read-only community string |
+| Syslog | All devices | Logs sent to 10.5.0.4 at the `debugging` level |
+| FTP and IOS upgrade | R1 | IOS image set as the boot image |
+| SSH | All devices | SSH version 2, VTY access limited by ACL 1 |
+| NAT and PAT | R1 | Static NAT for SRV1, pool-based PAT for user networks |
+| CDP and LLDP | All devices | CDP off, LLDP on |
+
+## DHCP
+
+### Pools on R1
+
+| Pool | Network | Default router | Notes |
+|------|---------|----------------|-------|
+| A-Mgmt | 10.0.0.0/28 | 10.0.0.1 | Option 43 points APs to the WLC (10.0.0.7) |
+| A-PC | 10.1.0.0/24 | 10.1.0.1 | |
+| A-Phone | 10.2.0.0/24 | 10.2.0.1 | |
+| B-Mgmt | 10.0.0.16/28 | 10.0.0.17 | Option 43 points APs to the WLC (10.0.0.7) |
+| B-PC | 10.3.0.0/24 | 10.3.0.1 | |
+| B-Phone | 10.4.0.0/24 | 10.4.0.1 | |
+| Wi-Fi | 10.6.0.0/24 | 10.6.0.1 | |
+
+Every pool hands out DNS server 10.5.0.4 and the domain `jeremysitlab.com`.
+
+### Excluded addresses
+
+The first ten addresses of each subnet are reserved for gateways, HSRP, and static devices:
+
+- 10.0.0.1 to 10.0.0.10 (Office A management)
+- 10.0.0.17 to 10.0.0.26 (Office B management)
+- 10.1.0.1 to 10.1.0.10, 10.2.0.1 to 10.2.0.10, 10.3.0.1 to 10.3.0.10, 10.4.0.1 to 10.4.0.10
+- 10.6.0.1 to 10.6.0.10 (wireless, which includes the WLC's own interface at 10.6.0.4)
+
+There is no pool for 10.5.0.0/24, the server VLAN, because those devices use static addresses.
+
+### Relay
+
+DHCP requests are relayed to R1's loopback (10.0.0.76) from the VLAN interfaces on each distribution switch. DSW-A1 and DSW-A2 relay VLANs 10, 20, 40, and 99. DSW-B1 and DSW-B2 relay VLANs 10, 20, 30, and 99.
+
+## DNS
+
+- Every device except R1 uses name server 10.5.0.4 (SRV1) and domain name `jeremysitlab.com`
+- DNS records live on SRV1: [fill in the records from SRV1's DNS service]
+
+## NTP
+
+- **R1** is the time source for the network. It syncs to an external server (216.239.35.0) and also acts as a master at stratum 5 as a fallback.
+- **Every other device** syncs to R1's loopback (10.0.0.76).
+- NTP key 1 (MD5) is configured and marked trusted on every device, and each device's server line to 10.0.0.76 references it.
+- The `ntp authenticate` command does not appear in the configs.
+
+## SNMP and Syslog
+
+- Every device has a read-only SNMP community string (the value is replaced with a placeholder in this repository's configs)
+- Every device sends syslog messages to 10.5.0.4 at the `debugging` level, which is the most detailed level
+
+## FTP and IOS Upgrade
+
+R1 has FTP credentials configured, and its boot image is set to `c2900-universalk9-mz.SPA.155-3.M4a.bin`. R1's IOS version moved from 15.1 (Part 5) to 15.3 in this part.
+
+## SSH and Management Access
+
+- SSH version 2 is enabled on every device, with `ip domain-name` set on every device except R1
+- Both VTY ranges (0-4 and 5-15) on every device allow SSH only (`transport input ssh`), use local logins, and are limited by `access-class 1`
+- ACL 1 permits only the 10.1.0.0/24 network, so remote management is only possible from Office A's PC VLAN
+
+## NAT and PAT (R1)
+
+| Setting | Value |
+|---------|-------|
+| Inside interfaces | Gi0/0, Gi0/1 |
+| Outside interfaces | Gi0/0/0, Gi0/1/0 |
+| PAT pool | POOL1: 203.0.113.200 to 203.0.113.207 (/29) |
+| PAT source (ACL 2) | 10.1.0.0/24, 10.2.0.0/24, 10.3.0.0/24, 10.4.0.0/24, 10.6.0.0/24 |
+| Static NAT | SRV1 10.5.0.4 to 203.0.113.113 |
+
+The PAT ACL covers the PC, phone, and wireless networks. The management and server networks are not translated dynamically, and SRV1 gets a fixed public address instead.
+
+## CDP and LLDP
+
+- CDP is turned off (`no cdp run`) and LLDP is on (`lldp run`) on every device
+- On each access switch, the host-facing port Fa0/1 also stops sending LLDP (`no lldp transmit`)
+
+## Key Commands
+
+### DHCP server (R1)
+
+```
+ip dhcp excluded-address 10.1.0.1 10.1.0.10
+
+ip dhcp pool A-PC
+ network 10.1.0.0 255.255.255.0
+ default-router 10.1.0.1
+ dns-server 10.5.0.4
+ domain-name jeremysitlab.com
+
+ip dhcp pool A-Mgmt
+ network 10.0.0.0 255.255.255.240
+ default-router 10.0.0.1
+ option 43 ip 10.0.0.7
+ dns-server 10.5.0.4
+ domain-name jeremysitlab.com
+```
+
+### DHCP relay (distribution switch VLAN interface)
+
+```
+interface Vlan10
+ ip helper-address 10.0.0.76
+```
+
+### DNS client settings
+
+```
+ip domain-name jeremysitlab.com
+ip name-server 10.5.0.4
+```
+
+### NTP
+
+```
+! R1
+ntp server 216.239.35.0
+ntp master 5
+ntp authentication-key 1 md5 <KEY> 7
+ntp trusted-key 1
+
+! Every other device
+ntp authentication-key 1 md5 <KEY> 7
+ntp trusted-key 1
+ntp server 10.0.0.76 key 1
+```
+
+### SNMP and Syslog
+
+```
+snmp-server community <COMMUNITY-STRING> RO
+
+logging 10.5.0.4
+logging trap debugging
+```
+
+### FTP credentials and boot image (R1)
+
+```
+ip ftp username <USERNAME>
+ip ftp password <PASSWORD>
+boot system flash c2900-universalk9-mz.SPA.155-3.M4a.bin
+```
+
+### SSH and restricted VTY access
+
+```
+ip domain-name jeremysitlab.com
+ip ssh version 2
+access-list 1 permit 10.1.0.0 0.0.0.255
+
+line vty 0 4
+ access-class 1 in
+ logging synchronous
+ login local
+ transport input ssh
+line vty 5 15
+ access-class 1 in
+ logging synchronous
+ login local
+ transport input ssh
+```
+
+### NAT and PAT (R1)
+
+```
+interface GigabitEthernet0/0
+ ip nat inside
+interface GigabitEthernet0/0/0
+ ip nat outside
+
+ip nat pool POOL1 203.0.113.200 203.0.113.207 netmask 255.255.255.248
+ip nat inside source list 2 pool POOL1 overload
+ip nat inside source static 10.5.0.4 203.0.113.113
+
+access-list 2 permit 10.1.0.0 0.0.0.255
+```
+
+### CDP and LLDP
+
+```
+no cdp run
+lldp run
+
+! Access switch host-facing port
+interface FastEthernet0/1
+ no lldp transmit
+```
+
+## Verification
+
+```
+show ip dhcp binding
+show ntp associations
+show ntp status
+show ip ssh
+show ip nat translations
+show ip nat statistics
+show lldp neighbors
+show logging
+show snmp
+```
+
+## My Notes
+
+- Devices configured: R1, CSW1, CSW2, DSW-A1, DSW-A2, DSW-B1, DSW-B2, ASW-A1, ASW-A2, ASW-A3, ASW-B1, ASW-B2, ASW-B3
+- Services hosted on SRV1: DNS (name server 10.5.0.4), syslog (10.5.0.4); [add FTP and any others]
+- Resulting configs: see the matching files in `configs/`
